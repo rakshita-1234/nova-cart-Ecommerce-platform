@@ -1,0 +1,6 @@
+{
+  "name": "NovaCart - Premium E-Commerce Platform",
+  "description": "A high-end, full-stack e-commerce platform with elegant design, product listings, advanced filters, shopping cart, multi-step checkout, and robust admin dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

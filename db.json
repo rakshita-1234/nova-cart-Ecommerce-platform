@@ -1,0 +1,205 @@
+{
+  "users": [
+    {
+      "id": "user-admin",
+      "email": "admin@novacart.com",
+      "name": "Nova Admin",
+      "role": "admin",
+      "avatar": "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80",
+      "addresses": [
+        {
+          "id": "addr-1",
+          "name": "NovaHQ Office",
+          "street": "100 Silicon Blvd",
+          "city": "Palo Alto",
+          "state": "CA",
+          "postalCode": "94301",
+          "country": "USA",
+          "phone": "+1 (555) 019-2834",
+          "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "user-customer",
+      "email": "customer@novacart.com",
+      "name": "John Doe",
+      "role": "customer",
+      "avatar": "https://images.unsplash.com/photo-1599566150163-29194dcaad36?auto=format&fit=crop&w=150&q=80",
+      "addresses": [
+        {
+          "id": "addr-2",
+          "name": "John Home",
+          "street": "456 Oak Lane",
+          "city": "San Francisco",
+          "state": "CA",
+          "postalCode": "94102",
+          "country": "USA",
+          "phone": "+1 (555) 987-6543",
+          "isDefault": true
+        }
+      ]
+    }
+  ],
+  "products": [
+    {
+      "id": "prod-novabook",
+      "name": "NovaBook Pro 16",
+      "description": "Packed with the new M3 Max architecture, stunning Mini-LED display, and silent engineering. Built exclusively for peak workflows.",
+      "price": 2499,
+      "originalPrice": 2799,
+      "discountPercentage": 10,
+      "category": "Electronics",
+      "brand": "Nova",
+      "rating": 4.9,
+      "reviewCount": 124,
+      "images": [
+        "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=600&q=80"
+      ],
+      "colors": ["Silver", "Space Gray"],
+      "sizes": ["16GB RAM + 512GB SSD", "32GB RAM + 1TB SSD"],
+      "specifications": {
+        "Processor": "M3 Max",
+        "RAM": "32GB Unified Memory",
+        "Display": "16-inch Liquid Retina XDR",
+        "Battery": "Up to 22 hours"
+      },
+      "stock": 15,
+      "featured": true,
+      "isNew": true,
+      "deal": false
+    },
+    {
+      "id": "prod-novaphone",
+      "name": "NovaPhone 15 Ultra",
+      "description": "The thinnest titanium contour ever. Housing an state-of-the-art 48MP zoom lens. Innovation in its purest raw form.",
+      "price": 1099,
+      "originalPrice": 1199,
+      "discountPercentage": 8,
+      "category": "Electronics",
+      "brand": "Nova",
+      "rating": 4.8,
+      "reviewCount": 89,
+      "images": [
+        "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=600&q=80"
+      ],
+      "colors": ["Titanium Gray", "Space Black", "Pure Silver"],
+      "sizes": ["128GB", "256GB", "512GB"],
+      "specifications": {
+        "Processor": "A17 Pro",
+        "Camera": "48MP Main + 12MP Ultra Wide + 12MP Telephoto",
+        "Display": "6.7-inch Super Retina XDR",
+        "Material": "Grade 5 Titanium"
+      },
+      "stock": 24,
+      "featured": true,
+      "isNew": true,
+      "deal": false
+    },
+    {
+      "id": "prod-cashmere",
+      "name": "Italian Cashmere Overcoat",
+      "description": "Timeless tailoring meets double-brushed virgin cashmere. Designed for those who value structure, warmth, and absolute minimalism.",
+      "price": 350,
+      "originalPrice": 450,
+      "discountPercentage": 22,
+      "category": "Apparel",
+      "brand": "Aurelia",
+      "rating": 4.9,
+      "reviewCount": 45,
+      "images": [
+        "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=600&q=80"
+      ],
+      "colors": ["Camel", "Charcoal", "Midnight Navy"],
+      "sizes": ["S", "M", "L", "XL"],
+      "specifications": {
+        "Material": "100% Italian Virgin Cashmere",
+        "Fit": "Regular Tailored",
+        "Care": "Dry Clean Only",
+        "Origin": "Handcrafted in Florence, Italy"
+      },
+      "stock": 8,
+      "featured": true,
+      "isNew": false,
+      "deal": true
+    },
+    {
+      "id": "prod-leatherwallet",
+      "name": "Vegetable Tanned Leather Wallet",
+      "description": "Minimally stitched full-grain leather bifold wallet. Matures with a unique patina over years of daily usage.",
+      "price": 85,
+      "originalPrice": 95,
+      "discountPercentage": 10,
+      "category": "Accessories",
+      "brand": "Vera",
+      "rating": 4.7,
+      "reviewCount": 62,
+      "images": [
+        "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=600&q=80"
+      ],
+      "colors": ["Tan", "Chestnut", "Black"],
+      "sizes": ["One Size"],
+      "specifications": {
+        "Material": "Full-Grain Vegetable Tanned Leather",
+        "Slots": "6 card slots + 1 cash pocket",
+        "Dimensions": "4.25 x 3.25 inches"
+      },
+      "stock": 45,
+      "featured": false,
+      "isNew": true,
+      "deal": false
+    },
+    {
+      "id": "prod-ergonomic-chair",
+      "name": "Active Lumbar Support Chair",
+      "description": "Designed with self-adjusting lumbar mechanics, double-layer breathable mesh, and fully adjustable 4D armrests for peak alignment.",
+      "price": 450,
+      "originalPrice": 550,
+      "discountPercentage": 18,
+      "category": "Office & Living",
+      "brand": "Nova",
+      "rating": 4.8,
+      "reviewCount": 73,
+      "images": [
+        "https://images.unsplash.com/photo-1505797149-43b0069ec26b?auto=format&fit=crop&w=600&q=80"
+      ],
+      "colors": ["Graphite Black", "Slate Gray", "Polar White"],
+      "sizes": ["Standard"],
+      "specifications": {
+        "Material": "Reinforced Glass-Fiber Nylon, High-Tension Mesh",
+        "Adjustability": "Seat depth, recline tension, headrest, 4D armrests",
+        "Weight Capacity": "Up to 300 lbs"
+      },
+      "stock": 12,
+      "featured": false,
+      "isNew": false,
+      "deal": true
+    },
+    {
+      "id": "prod-headphones",
+      "name": "NovaSound H1 Wireless Headphones",
+      "description": "Hybrid active noise cancellation, custom-designed dynamic drivers, and memory-foam acoustic chambers for perfect soundscapes.",
+      "price": 299,
+      "originalPrice": 349,
+      "discountPercentage": 14,
+      "category": "Electronics",
+      "brand": "Nova",
+      "rating": 4.9,
+      "reviewCount": 112,
+      "images": [
+        "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=600&q=80"
+      ],
+      "colors": ["Acoustic Black", "Polar Silver"],
+      "sizes": ["One Size"],
+      "specifications": {
+        "Battery Life": "Up to 40 hours",
+        "Charging": "USB-C Fast Charging (5 min = 4 hours)",
+        "Connectivity": "Bluetooth 5.3, Multipoint"
+      },
+      "stock": 30,
+      "featured": true,
+      "isNew": true,
+      "deal": true
+    }
+  ]
+}
