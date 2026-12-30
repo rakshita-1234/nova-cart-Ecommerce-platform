@@ -1,11 +1,19 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { CartItem, Product, Coupon } from '../types';
-import { api } from '../lib/api';
 import { productService } from '../services/product.service';
+import { isSupabaseConfigured } from '../lib/supabase';
+import {
+  FALLBACK_IMAGE,
+  FREE_SHIPPING_THRESHOLD,
+  STANDARD_SHIPPING_FEE,
+  GST_RATE,
+} from '../lib/format';
 import { useAuth } from './AuthContext';
+import { useToast } from './ToastContext';
 
 interface CartContextType {
   cartItems: CartItem[];
+  savedForLaterItems: CartItem[];
   wishlistItems: Product[];
   appliedCoupon: Coupon | null;
   couponError: string | null;
@@ -14,87 +22,110 @@ interface CartContextType {
   tax: number;
   shippingFee: number;
   total: number;
-  addToCart: (product: Product, quantity?: number, color?: string, size?: string) => void | Promise<void>;
-  removeFromCart: (cartItemId: string) => void | Promise<void>;
-  updateQuantity: (cartItemId: string, quantity: number) => void | Promise<void>;
-  clearCart: () => void | Promise<void>;
-  toggleWishlist: (product: Product) => void;
+  addToCart: (product: Product, quantity?: number, color?: string, size?: string) => Promise<void>;
+  removeFromCart: (cartItemId: string) => Promise<void>;
+  updateQuantity: (cartItemId: string, quantity: number) => Promise<void>;
+  saveForLater: (cartItemId: string) => Promise<void>;
+  moveToCartFromSaved: (cartItemId: string) => Promise<void>;
+  clearCart: () => Promise<void>;
+  toggleWishlist: (product: Product) => Promise<void>;
   isInWishlist: (productId: string) => boolean;
   applyCoupon: (code: string) => Promise<boolean>;
   removeCoupon: () => void;
+  refreshCart: () => Promise<void>;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
+function readLocalJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
+  const { showToast } = useToast();
 
-  const [cartItems, setCartItems] = useState<CartItem[]>(() => {
-    const saved = localStorage.getItem('novacart_cart');
-    return saved ? JSON.parse(saved) : [];
-  });
-
-  const [wishlistItems, setWishlistItems] = useState<Product[]>(() => {
-    const saved = localStorage.getItem('novacart_wishlist');
-    return saved ? JSON.parse(saved) : [];
-  });
-
-  const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(() => {
-    const saved = localStorage.getItem('novacart_coupon');
-    return saved ? JSON.parse(saved) : null;
-  });
-
+  const [allCartRows, setAllCartRows] = useState<CartItem[]>(() =>
+    readLocalJson<CartItem[]>('novacart_cart', [])
+  );
+  const [wishlistItems, setWishlistItems] = useState<Product[]>(() =>
+    readLocalJson<Product[]>('novacart_wishlist', [])
+  );
+  const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(() =>
+    readLocalJson<Coupon | null>('novacart_coupon', null)
+  );
   const [couponError, setCouponError] = useState<string | null>(null);
 
-  // Fetch cart from backend and merge local items if authenticated
-  useEffect(() => {
-    if (user) {
-      const fetchCartAndMerge = async () => {
-        try {
-          const localSaved = localStorage.getItem('novacart_cart');
-          const localItems: CartItem[] = localSaved ? JSON.parse(localSaved) : [];
+  const cartItems = allCartRows.filter((item) => !item.savedForLater);
+  const savedForLaterItems = allCartRows.filter((item) => item.savedForLater);
 
-          if (localItems.length > 0) {
-            for (const item of localItems) {
-              try {
-                await api.post('/cart/add/', {
-                  productId: item.productId,
-                  quantity: item.quantity,
-                  color: item.color || '',
-                  size: item.size || '',
-                });
-              } catch (e) {
-                console.warn('Failed to merge local item to backend cart', item, e);
-              }
-            }
-            localStorage.removeItem('novacart_cart');
-          }
-
-          const res = await api.get<{ items: CartItem[] }>('/cart/');
-          setCartItems(res.items || []);
-        } catch (err) {
-          console.error('Failed to fetch/merge cart from backend', err);
-        }
-      };
-      fetchCartAndMerge();
-    } else {
-      const saved = localStorage.getItem('novacart_cart');
-      setCartItems(saved ? JSON.parse(saved) : []);
+  const refreshCart = useCallback(async () => {
+    if (!user || !isSupabaseConfigured) return;
+    try {
+      const items = await productService.getCartItems(user.id);
+      setAllCartRows(items);
+    } catch (err) {
+      console.error('Failed to refresh cart:', err);
     }
   }, [user]);
 
-  // Sync with local storage (only for guest users to prevent overwriting during fetch transitions)
+  // Sync guest cart & wishlist into Supabase upon login
+  useEffect(() => {
+    if (user && isSupabaseConfigured) {
+      const syncAuthenticatedData = async () => {
+        try {
+          const guestCart = readLocalJson<CartItem[]>('novacart_cart', []);
+          for (const item of guestCart) {
+            if (item.savedForLater) continue;
+            try {
+              await productService.upsertCartItem(user.id, {
+                productId: item.productId,
+                variantId: item.variantId || null,
+                color: item.color || '',
+                size: item.size || '',
+                quantity: item.quantity,
+                maxStock: item.maxStock || 10,
+              });
+            } catch (e) {
+              console.warn('Could not merge guest cart item:', e);
+            }
+          }
+          if (guestCart.length > 0) {
+            localStorage.removeItem('novacart_cart');
+          }
+          const remoteCart = await productService.getCartItems(user.id);
+          setAllCartRows(remoteCart);
+
+          const remoteWishlist = await productService.getWishlistProducts(user.id);
+          setWishlistItems(remoteWishlist);
+        } catch (err) {
+          console.error('Failed to sync authenticated cart/wishlist:', err);
+        }
+      };
+      syncAuthenticatedData();
+    } else {
+      setAllCartRows(readLocalJson<CartItem[]>('novacart_cart', []));
+      setWishlistItems(readLocalJson<Product[]>('novacart_wishlist', []));
+    }
+  }, [user]);
+
+  // Persist guest state locally
   useEffect(() => {
     if (!user) {
-      localStorage.setItem('novacart_cart', JSON.stringify(cartItems));
-    } else {
-      localStorage.removeItem('novacart_cart');
+      localStorage.setItem('novacart_cart', JSON.stringify(allCartRows));
     }
-  }, [cartItems, user]);
+  }, [allCartRows, user]);
 
   useEffect(() => {
-    localStorage.setItem('novacart_wishlist', JSON.stringify(wishlistItems));
-  }, [wishlistItems]);
+    if (!user) {
+      localStorage.setItem('novacart_wishlist', JSON.stringify(wishlistItems));
+    }
+  }, [wishlistItems, user]);
 
   useEffect(() => {
     if (appliedCoupon) {
@@ -104,141 +135,220 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [appliedCoupon]);
 
-  // Calculations
-  const subtotal = Number(cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0).toFixed(2));
+  // Authoritative client display preview (server recomputes strictly inside create_validated_order RPC)
+  const subtotal = Number(
+    cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0).toFixed(2)
+  );
 
   let discountAmount = 0;
   if (appliedCoupon && subtotal > 0) {
-    if (appliedCoupon.discountType === 'percentage') {
-      discountAmount = Number(((subtotal * appliedCoupon.value) / 100).toFixed(2));
-    } else {
-      discountAmount = Number(Math.min(appliedCoupon.value, subtotal).toFixed(2));
+    const minOrder = appliedCoupon.minOrderAmount || 0;
+    if (subtotal >= minOrder) {
+      if (appliedCoupon.discountType === 'percentage') {
+        discountAmount = Number(((subtotal * appliedCoupon.value) / 100).toFixed(2));
+        if (appliedCoupon.maxDiscountAmount) {
+          discountAmount = Math.min(discountAmount, appliedCoupon.maxDiscountAmount);
+        }
+      } else {
+        discountAmount = Number(Math.min(appliedCoupon.value, subtotal).toFixed(2));
+      }
     }
   }
 
-  const subtotalAfterDiscount = Number(Math.max(0, subtotal - discountAmount).toFixed(2));
-  // Free shipping over $150, flat $15 shipping, $0 if cart is empty
-  const shippingFee = subtotal === 0 ? 0 : subtotalAfterDiscount > 150 ? 0 : 15;
-  const tax = Number((subtotalAfterDiscount * 0.08).toFixed(2));
-  const total = Number((subtotalAfterDiscount + shippingFee + tax).toFixed(2));
+  const taxableSubtotal = Number(Math.max(0, subtotal - discountAmount).toFixed(2));
+  const shippingFee =
+    subtotal === 0 ? 0 : taxableSubtotal >= FREE_SHIPPING_THRESHOLD ? 0 : STANDARD_SHIPPING_FEE;
+  const tax = Number((taxableSubtotal * GST_RATE).toFixed(2));
+  const total = Number((taxableSubtotal + shippingFee + tax).toFixed(2));
 
   const addToCart = async (product: Product, quantity = 1, color?: string, size?: string) => {
-    if (user) {
+    if (product.stock <= 0) {
+      showToast('This product is currently out of stock.', 'error');
+      return;
+    }
+
+    const matchedVariant = product.variants?.find(
+      (v) => (v.color || '') === (color || '') && (v.size || '') === (size || '')
+    );
+    const maxStock = matchedVariant ? matchedVariant.stockQuantity : product.stock;
+    const unitPrice = matchedVariant?.priceOverride ?? product.price;
+
+    if (maxStock <= 0) {
+      showToast('Selected variant is out of stock.', 'error');
+      return;
+    }
+
+    if (user && isSupabaseConfigured) {
       try {
-        const res = await api.post<{ items: CartItem[] }>('/cart/add/', {
+        const updated = await productService.upsertCartItem(user.id, {
           productId: product.id,
-          quantity,
+          variantId: matchedVariant?.id || null,
           color: color || '',
           size: size || '',
+          quantity,
+          maxStock,
         });
-        setCartItems(res.items || []);
-      } catch (err) {
-        console.error('Failed to add to cart on backend', err);
+        setAllCartRows(updated);
+        showToast(`${product.name} added to cart.`, 'success');
+      } catch (err: any) {
+        showToast(err.message || 'Could not update cart.', 'error');
       }
     } else {
-      setCartItems((prev) => {
-        // Create a unique key for the item based on ID, color, and size
-        const cartItemId = `${product.id}-${color || ''}-${size || ''}`;
+      const cartItemId = `${product.id}-${color || ''}-${size || ''}`;
+      setAllCartRows((prev) => {
         const existing = prev.find((item) => item.id === cartItemId);
-
         if (existing) {
           return prev.map((item) =>
             item.id === cartItemId
-              ? { ...item, quantity: Math.min(item.maxStock, item.quantity + quantity) }
+              ? {
+                  ...item,
+                  savedForLater: false,
+                  quantity: Math.min(maxStock, item.quantity + quantity),
+                }
               : item
           );
         }
-
         return [
           ...prev,
           {
             id: cartItemId,
             productId: product.id,
+            variantId: matchedVariant?.id || null,
             name: product.name,
-            price: product.price,
-            quantity,
+            slug: product.slug,
+            price: unitPrice,
+            quantity: Math.min(maxStock, quantity),
             color,
             size,
-            image: product.images?.[0] || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=600&q=80',
-            maxStock: product.stock,
+            image: product.images?.[0] || FALLBACK_IMAGE,
+            maxStock,
+            savedForLater: false,
           },
         ];
       });
+      showToast(`${product.name} added to cart.`, 'success');
     }
   };
 
   const removeFromCart = async (cartItemId: string) => {
-    if (user) {
+    if (user && isSupabaseConfigured) {
       try {
-        const res = await api.delete<{ items: CartItem[] }>(`/cart/remove/${cartItemId}/`);
-        setCartItems(res.items || []);
-      } catch (err) {
-        console.error('Failed to remove from cart on backend', err);
+        const updated = await productService.removeCartItem(user.id, cartItemId);
+        setAllCartRows(updated);
+      } catch (err: any) {
+        showToast(err.message || 'Could not remove item.', 'error');
       }
     } else {
-      setCartItems((prev) => prev.filter((item) => item.id !== cartItemId));
+      setAllCartRows((prev) => prev.filter((item) => item.id !== cartItemId));
     }
   };
 
   const updateQuantity = async (cartItemId: string, quantity: number) => {
-    if (user) {
+    const item = allCartRows.find((i) => i.id === cartItemId);
+    const bounded = item ? Math.max(1, Math.min(item.maxStock || 50, quantity)) : Math.max(1, quantity);
+
+    if (user && isSupabaseConfigured) {
       try {
-        const res = await api.post<{ items: CartItem[] }>('/cart/update/', {
-          cartItemId,
-          quantity,
-        });
-        setCartItems(res.items || []);
-      } catch (err) {
-        console.error('Failed to update quantity on backend', err);
+        const updated = await productService.updateCartItemQuantity(user.id, cartItemId, bounded);
+        setAllCartRows(updated);
+      } catch (err: any) {
+        showToast(err.message || 'Could not update quantity.', 'error');
       }
     } else {
-      setCartItems((prev) =>
-        prev.map((item) =>
-          item.id === cartItemId
-            ? { ...item, quantity: Math.max(1, Math.min(item.maxStock, quantity)) }
-            : item
-        )
+      setAllCartRows((prev) =>
+        prev.map((i) => (i.id === cartItemId ? { ...i, quantity: bounded } : i))
       );
     }
   };
 
-  const clearCart = async () => {
-    if (user) {
+  const saveForLater = async (cartItemId: string) => {
+    if (user && isSupabaseConfigured) {
       try {
-        const res = await api.post<{ items: CartItem[] }>('/cart/clear/', {});
-        setCartItems(res.items || []);
-      } catch (err) {
-        console.error('Failed to clear cart on backend', err);
+        const updated = await productService.toggleCartItemSavedForLater(user.id, cartItemId, true);
+        setAllCartRows(updated);
+        showToast('Saved for later.', 'info');
+      } catch (err: any) {
+        showToast(err.message || 'Could not save item.', 'error');
       }
     } else {
-      setCartItems([]);
+      setAllCartRows((prev) =>
+        prev.map((i) => (i.id === cartItemId ? { ...i, savedForLater: true } : i))
+      );
+      showToast('Saved for later.', 'info');
+    }
+  };
+
+  const moveToCartFromSaved = async (cartItemId: string) => {
+    if (user && isSupabaseConfigured) {
+      try {
+        const updated = await productService.toggleCartItemSavedForLater(user.id, cartItemId, false);
+        setAllCartRows(updated);
+        showToast('Moved back to cart.', 'success');
+      } catch (err: any) {
+        showToast(err.message || 'Could not move item.', 'error');
+      }
+    } else {
+      setAllCartRows((prev) =>
+        prev.map((i) => (i.id === cartItemId ? { ...i, savedForLater: false } : i))
+      );
+      showToast('Moved back to cart.', 'success');
+    }
+  };
+
+  const clearCart = async () => {
+    if (user && isSupabaseConfigured) {
+      try {
+        const updated = await productService.clearActiveCart(user.id);
+        setAllCartRows(updated);
+      } catch (err) {
+        console.error('Failed to clear cart:', err);
+      }
+    } else {
+      setAllCartRows((prev) => prev.filter((i) => i.savedForLater));
     }
     setAppliedCoupon(null);
   };
 
-  const toggleWishlist = (product: Product) => {
-    setWishlistItems((prev) => {
-      const exists = prev.some((item) => item.id === product.id);
-      if (exists) {
-        return prev.filter((item) => item.id !== product.id);
-      } else {
-        return [...prev, product];
+  const toggleWishlist = async (product: Product) => {
+    if (user && isSupabaseConfigured) {
+      try {
+        const added = await productService.toggleWishlistItem(user.id, product.id);
+        const list = await productService.getWishlistProducts(user.id);
+        setWishlistItems(list);
+        showToast(
+          added ? `${product.name} saved to wishlist.` : `${product.name} removed from wishlist.`,
+          'info'
+        );
+      } catch (err: any) {
+        showToast(err.message || 'Could not update wishlist.', 'error');
       }
-    });
+    } else {
+      setWishlistItems((prev) => {
+        const exists = prev.some((item) => item.id === product.id);
+        showToast(
+          exists ? `${product.name} removed from wishlist.` : `${product.name} saved to wishlist.`,
+          'info'
+        );
+        return exists ? prev.filter((item) => item.id !== product.id) : [...prev, product];
+      });
+    }
   };
 
-  const isInWishlist = (productId: string) => {
-    return wishlistItems.some((item) => item.id === productId);
-  };
+  const isInWishlist = (productId: string) => wishlistItems.some((item) => item.id === productId);
 
   const applyCoupon = async (code: string): Promise<boolean> => {
     setCouponError(null);
+    if (!isSupabaseConfigured) {
+      setCouponError('Supabase is not configured. Connect your project to validate coupons.');
+      return false;
+    }
     try {
-      const coupon = await productService.validateCoupon(code);
+      const coupon = await productService.validateCoupon(code, subtotal);
       setAppliedCoupon(coupon);
+      showToast(`Coupon ${coupon.code} applied.`, 'success');
       return true;
     } catch (err: any) {
-      setCouponError(err.message || 'Invalid coupon code');
+      setCouponError(err.message || 'Invalid coupon code.');
       setAppliedCoupon(null);
       return false;
     }
@@ -253,6 +363,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     <CartContext.Provider
       value={{
         cartItems,
+        savedForLaterItems,
         wishlistItems,
         appliedCoupon,
         couponError,
@@ -264,11 +375,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         addToCart,
         removeFromCart,
         updateQuantity,
+        saveForLater,
+        moveToCartFromSaved,
         clearCart,
         toggleWishlist,
         isInWishlist,
         applyCoupon,
         removeCoupon,
+        refreshCart,
       }}
     >
       {children}

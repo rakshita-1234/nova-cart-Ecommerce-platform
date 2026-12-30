@@ -1,8 +1,8 @@
 {
   "rewrites": [
     {
-      "source": "/api/(.*)",
-      "destination": "https://nova-cart-ecommerce-platform-1.onrender.com"
+      "source": "/(.*)",
+      "destination": "/index.html"
     }
   ]
 }

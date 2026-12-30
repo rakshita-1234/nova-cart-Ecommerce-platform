@@ -1,14 +1,14 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { NavigationProvider, useNavigation } from './context/NavigationContext';
 import { AuthProvider } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
 import { CartProvider } from './context/CartContext';
 
-// Components
 import AnnouncementBar from './components/AnnouncementBar';
+import SupabaseNotice from './components/SupabaseNotice';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 
-// Pages
 import Home from './pages/Home';
 import Products from './pages/Products';
 import ProductDetails from './pages/ProductDetails';
@@ -25,12 +25,12 @@ import SignUp from './pages/SignUp';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import AdminDashboard from './pages/AdminDashboard';
+import InfoPage from './pages/InfoPage';
 import NotFound from './pages/NotFound';
 
 function AppContent() {
   const { currentPage } = useNavigation();
 
-  // Route router switcher
   const renderActivePage = () => {
     switch (currentPage) {
       case 'home':
@@ -65,25 +65,35 @@ function AppContent() {
         return <ResetPassword />;
       case 'admin':
         return <AdminDashboard />;
+      case 'about':
+      case 'contact':
+      case 'customer-service':
+      case 'returns':
+      case 'shipping':
+      case 'faqs':
+      case 'privacy':
+      case 'terms':
+      case 'sitemap':
+        return <InfoPage page={currentPage} />;
       default:
         return <NotFound />;
     }
   };
 
   return (
-    <div className="min-h-screen bg-white text-neutral-800 flex flex-col font-sans select-none antialiased">
+    <div className="min-h-screen bg-white text-neutral-800 flex flex-col font-sans antialiased">
       <AnnouncementBar />
+      <SupabaseNotice />
       <Navbar />
 
-      {/* Main page transition mount wrapper */}
       <main className="flex-1 min-h-[70vh]">
         <AnimatePresence mode="wait">
           <motion.div
             key={currentPage}
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12 }}
-            transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
           >
             {renderActivePage()}
           </motion.div>
@@ -98,11 +108,13 @@ function AppContent() {
 export default function App() {
   return (
     <NavigationProvider>
-      <AuthProvider>
-        <CartProvider>
-          <AppContent />
-        </CartProvider>
-      </AuthProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <CartProvider>
+            <AppContent />
+          </CartProvider>
+        </AuthProvider>
+      </ToastProvider>
     </NavigationProvider>
   );
 }

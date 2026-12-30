@@ -1,17 +1,24 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { User, Address } from '../types';
+import { User, Address, NotificationPrefs } from '../types';
 import { authService } from '../services/auth.service';
 
 interface AuthContextType {
   user: User | null;
-  token: string | null;
   loading: boolean;
   error: string | null;
-  login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, name: string) => Promise<void>;
-  logout: () => void;
-  updateProfile: (name?: string, avatar?: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<User>;
+  register: (email: string, password: string, name: string) => Promise<{ needsEmailVerification: boolean }>;
+  logout: () => Promise<void>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  updatePassword: (newPassword: string) => Promise<void>;
+  updateProfile: (updates: {
+    name?: string;
+    phone?: string;
+    avatar?: string;
+    notificationPrefs?: NotificationPrefs;
+  }) => Promise<void>;
   addAddress: (address: Address) => Promise<void>;
+  updateAddress: (id: string, address: Address) => Promise<void>;
   deleteAddress: (id: string) => Promise<void>;
   clearError: () => void;
 }
@@ -20,47 +27,26 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(localStorage.getItem('novacart_token'));
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    // Listen to Firebase auth state changes
-    const unsubscribe = authService.onAuthStateChanged(async (firebaseUser: any) => {
-      if (firebaseUser) {
+    const unsubscribe = authService.onAuthStateChanged(async (sessionUser) => {
+      if (sessionUser) {
         try {
-          const profile = firebaseUser.profile || await authService.getUserProfile(firebaseUser.uid);
+          const profile = sessionUser.profile || (await authService.getUserProfile(sessionUser.uid));
           setUser(profile);
-          
-          const idToken = await firebaseUser.getIdToken();
-          localStorage.setItem('novacart_token', idToken);
-          setToken(idToken);
-        } catch (err: any) {
-          console.error('Failed to load profile for logged in firebase user', err);
+        } catch (err) {
+          console.error('Failed to load profile for session user', err);
           setUser(null);
-          setToken(null);
-          localStorage.removeItem('novacart_token');
         }
       } else {
         setUser(null);
-        setToken(null);
-        localStorage.removeItem('novacart_token');
       }
       setLoading(false);
     });
 
-    // Automatically log out if we receive a 401 unauthorized response from API
-    const handleUnauthorized = () => {
-      setUser(null);
-      setToken(null);
-      localStorage.removeItem('novacart_token');
-    };
-    window.addEventListener('auth-unauthorized', handleUnauthorized);
-
-    return () => {
-      unsubscribe();
-      window.removeEventListener('auth-unauthorized', handleUnauthorized);
-    };
+    return () => unsubscribe();
   }, []);
 
   const login = async (email: string, password: string) => {
@@ -69,8 +55,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const profile = await authService.login(email, password);
       setUser(profile);
+      return profile;
     } catch (err: any) {
-      setError(err.message || 'Login failed');
+      setError(err.message || 'Sign in failed');
       throw err;
     } finally {
       setLoading(false);
@@ -81,8 +68,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setError(null);
     setLoading(true);
     try {
-      const profile = await authService.register(email, password, name);
-      setUser(profile);
+      const { user: profile, needsEmailVerification } = await authService.register(email, password, name);
+      if (profile) {
+        setUser(profile);
+      }
+      return { needsEmailVerification };
     } catch (err: any) {
       setError(err.message || 'Registration failed');
       throw err;
@@ -95,48 +85,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setLoading(true);
     try {
       await authService.logout();
-      localStorage.removeItem('novacart_token');
-      setToken(null);
       setUser(null);
       setError(null);
     } catch (err: any) {
-      setError(err.message || 'Logout failed');
+      setError(err.message || 'Sign out failed');
     } finally {
       setLoading(false);
     }
   };
 
-  const updateProfile = async (name?: string, avatar?: string) => {
+  const requestPasswordReset = async (email: string) => {
+    setError(null);
+    await authService.requestPasswordReset(email);
+  };
+
+  const updatePassword = async (newPassword: string) => {
+    setError(null);
+    await authService.updatePassword(newPassword);
+  };
+
+  const updateProfile = async (updates: {
+    name?: string;
+    phone?: string;
+    avatar?: string;
+    notificationPrefs?: NotificationPrefs;
+  }) => {
     if (!user) throw new Error('Not authenticated');
-    try {
-      const updated = await authService.updateProfile(user.id, name, avatar);
-      setUser(updated);
-    } catch (err: any) {
-      setError(err.message || 'Failed to update profile');
-      throw err;
-    }
+    const updated = await authService.updateProfile(user.id, updates);
+    setUser(updated);
   };
 
   const addAddress = async (address: Address) => {
     if (!user) throw new Error('Not authenticated');
-    try {
-      const addresses = await authService.addAddress(user.id, address);
-      setUser({ ...user, addresses });
-    } catch (err: any) {
-      setError(err.message || 'Failed to add address');
-      throw err;
-    }
+    const addresses = await authService.addAddress(user.id, address);
+    setUser({ ...user, addresses });
+  };
+
+  const updateAddress = async (id: string, address: Address) => {
+    if (!user) throw new Error('Not authenticated');
+    const addresses = await authService.updateAddress(user.id, id, address);
+    setUser({ ...user, addresses });
   };
 
   const deleteAddress = async (id: string) => {
     if (!user) throw new Error('Not authenticated');
-    try {
-      const addresses = await authService.deleteAddress(user.id, id);
-      setUser({ ...user, addresses });
-    } catch (err: any) {
-      setError(err.message || 'Failed to delete address');
-      throw err;
-    }
+    const addresses = await authService.deleteAddress(user.id, id);
+    setUser({ ...user, addresses });
   };
 
   const clearError = () => setError(null);
@@ -145,14 +139,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider
       value={{
         user,
-        token,
         loading,
         error,
         login,
         register,
         logout,
+        requestPasswordReset,
+        updatePassword,
         updateProfile,
         addAddress,
+        updateAddress,
         deleteAddress,
         clearError,
       }}

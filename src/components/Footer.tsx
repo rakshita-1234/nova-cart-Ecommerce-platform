@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Mail, ArrowRight, CheckCircle2 } from 'lucide-react';
-import { useNavigation } from '../context/NavigationContext';
+import { useNavigation, PageName } from '../context/NavigationContext';
 
 export default function Footer() {
   const { navigateTo } = useNavigation();
@@ -9,59 +9,64 @@ export default function Footer() {
 
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();
-    if (email.trim()) {
+    if (email.trim() && email.includes('@')) {
       setSubscribed(true);
       setEmail('');
     }
   };
 
-  const footerLinks = [
+  const footerGroups: {
+    title: string;
+    links: { label: string; page: PageName; slug?: string }[];
+  }[] = [
     {
-      title: "Products",
+      title: 'Shop',
       links: [
-        { label: "Shop All", page: "products" as const },
-        { label: "Electronics", page: "products" as const, slug: "electronics" },
-        { label: "Apparel Capsule", page: "products" as const, slug: "apparel" },
-        { label: "Accessories", page: "products" as const, slug: "accessories" },
+        { label: 'Shop All', page: 'products' },
+        { label: 'Electronics', page: 'products', slug: 'electronics' },
+        { label: 'Apparel', page: 'products', slug: 'apparel' },
+        { label: 'Accessories', page: 'products', slug: 'accessories' },
+        { label: 'Office & Living', page: 'products', slug: 'office-living' },
       ],
     },
     {
-      title: "Account",
+      title: 'Company',
       links: [
-        { label: "My Profile", page: "profile" as const },
-        { label: "Order History", page: "order-history" as const },
-        { label: "Settings", page: "settings" as const },
-        { label: "Wishlist Collection", page: "wishlist" as const },
+        { label: 'About NovaCart', page: 'about' },
+        { label: 'Contact Us', page: 'contact' },
+        { label: 'My Profile', page: 'profile' },
+        { label: 'Order History', page: 'order-history' },
+        { label: 'Wishlist', page: 'wishlist' },
       ],
     },
     {
-      title: "Support",
+      title: 'Support',
       links: [
-        { label: "Customer Service", page: "home" as const },
-        { label: "Returns & Exchanges", page: "home" as const },
-        { label: "Shipping Policy", page: "home" as const },
-        { label: "FAQs", page: "home" as const },
+        { label: 'Customer Service', page: 'customer-service' },
+        { label: 'Returns & Exchanges', page: 'returns' },
+        { label: 'Shipping Policy', page: 'shipping' },
+        { label: 'FAQs', page: 'faqs' },
       ],
     },
   ];
 
   return (
     <footer className="bg-neutral-900 text-neutral-400 font-sans border-t border-neutral-800">
-      {/* NEWSLETTER ROW */}
+      {/* NEWSLETTER */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 border-b border-neutral-800">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
           <div className="text-left space-y-2 max-w-md">
-            <h3 className="text-lg font-bold text-white tracking-tight">Stay inside the loop</h3>
+            <h3 className="text-lg font-bold text-white tracking-tight">Stay updated</h3>
             <p className="text-xs text-neutral-400 font-light">
-              Subscribe to recieve early announcements, active stock notifications, and premium winter drops.
+              Receive announcements on new arrivals, seasonal collections, and store updates.
             </p>
           </div>
 
           <div className="w-full max-w-md">
             {subscribed ? (
               <div className="flex items-center gap-2 text-green-400 bg-green-950/40 border border-green-900 px-4 py-3 rounded-2xl text-xs font-semibold">
-                <CheckCircle2 className="h-4 w-4" />
-                Thank you! You have been successfully registered for NovaCart updates.
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                Thanks for subscribing to NovaCart updates.
               </div>
             ) : (
               <form onSubmit={handleSubscribe} className="flex gap-2">
@@ -70,15 +75,16 @@ export default function Footer() {
                   <input
                     type="email"
                     required
+                    aria-label="Email address for newsletter"
                     placeholder="Enter your email address"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-neutral-950 border border-neutral-850 rounded-2xl pl-10 pr-4 py-3 text-xs text-neutral-100 outline-none focus:border-neutral-700 transition"
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-2xl pl-10 pr-4 py-3 text-xs text-neutral-100 outline-none focus:border-neutral-600 transition"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="bg-white hover:bg-neutral-200 text-neutral-950 rounded-2xl px-5 py-3 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer select-none"
+                  className="bg-white hover:bg-neutral-200 text-neutral-950 rounded-2xl px-5 py-3 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shrink-0"
                 >
                   Join <ArrowRight className="h-3.5 w-3.5" />
                 </button>
@@ -88,29 +94,34 @@ export default function Footer() {
         </div>
       </div>
 
-      {/* CORE LINKS */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 grid grid-cols-2 md:grid-cols-4 gap-10">
-        {/* BRAND STATEMENT */}
+      {/* LINKS */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 grid grid-cols-2 md:grid-cols-4 gap-10">
         <div className="col-span-2 md:col-span-1 text-left space-y-4">
-          <span className="text-lg font-bold tracking-tight text-white flex items-center gap-2">
-            <span className="h-6 w-6 rounded-md bg-white text-black flex items-center justify-center font-mono text-xs">N</span>
+          <button
+            type="button"
+            onClick={() => navigateTo('home')}
+            className="text-lg font-bold tracking-tight text-white flex items-center gap-2 cursor-pointer"
+          >
+            <span className="h-6 w-6 rounded-md bg-white text-black flex items-center justify-center font-mono text-xs">
+              N
+            </span>
             NovaCart
-          </span>
-          <p className="text-xs text-neutral-450 font-light leading-relaxed">
-            Uncompromising utility. Unparalleled aesthetics. NovaCart delivers a premium, cohesive product platform designed to elevate the modern professional lifestyle.
+          </button>
+          <p className="text-xs text-neutral-400 font-light leading-relaxed">
+            Curated electronics, everyday apparel, leather accessories, and ergonomic office gear delivered across India with clear INR pricing.
           </p>
         </div>
 
-        {/* LINK CATEGORIES */}
-        {footerLinks.map((cat) => (
-          <div key={cat.title} className="text-left space-y-4">
-            <h4 className="text-xs font-bold uppercase text-white tracking-widest">{cat.title}</h4>
+        {footerGroups.map((group) => (
+          <div key={group.title} className="text-left space-y-4">
+            <h4 className="text-xs font-bold uppercase text-white tracking-widest">{group.title}</h4>
             <ul className="space-y-2.5 text-xs">
-              {cat.links.map((link) => (
+              {group.links.map((link) => (
                 <li key={link.label}>
                   <button
+                    type="button"
                     onClick={() => {
-                      if ('slug' in link) {
+                      if (link.slug) {
                         navigateTo(link.page, { categorySlug: link.slug });
                       } else {
                         navigateTo(link.page);
@@ -127,14 +138,32 @@ export default function Footer() {
         ))}
       </div>
 
-      {/* COPYRIGHT & COMPLIANCE */}
-      <div className="bg-neutral-950/80 py-8 text-xs font-mono tracking-tight text-neutral-500 border-t border-neutral-850">
+      {/* COPYRIGHT & POLICIES */}
+      <div className="bg-neutral-950 py-7 text-xs font-mono tracking-tight text-neutral-500 border-t border-neutral-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-4">
-          <p>&copy; 2026 NovaCart Inc. Crafted for CodeAlpha Full Stack Internship.</p>
-          <div className="flex space-x-6">
-            <span className="hover:text-neutral-400 transition cursor-pointer">Privacy Policy</span>
-            <span className="hover:text-neutral-400 transition cursor-pointer">Terms of Service</span>
-            <span className="hover:text-neutral-400 transition cursor-pointer">Sitemap</span>
+          <p>&copy; {new Date().getFullYear()} NovaCart Commerce Pvt. Ltd. All rights reserved.</p>
+          <div className="flex flex-wrap justify-center gap-x-6 gap-y-2">
+            <button
+              type="button"
+              onClick={() => navigateTo('privacy')}
+              className="hover:text-neutral-300 transition cursor-pointer"
+            >
+              Privacy Policy
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateTo('terms')}
+              className="hover:text-neutral-300 transition cursor-pointer"
+            >
+              Terms of Service
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateTo('sitemap')}
+              className="hover:text-neutral-300 transition cursor-pointer"
+            >
+              Sitemap
+            </button>
           </div>
         </div>
       </div>
